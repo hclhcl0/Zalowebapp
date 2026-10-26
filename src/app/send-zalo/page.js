@@ -253,7 +253,7 @@ export default function SendZaloPage() {
     setLoadingRecip(true);
     try {
       const endpoint = scope === "list_staff"
-        ? "/api/followers?limit=500"
+        ? "/api/followers?userType=staff&limit=1000"
         : "/api/followers?userType=citizen&limit=500";
       const json = await fetch(endpoint).then(r => r.json());
       setFollowers(json.data || []);
@@ -472,21 +472,51 @@ export default function SendZaloPage() {
   };
 
   // ─── Recipient helpers ────────────────────────────────────
-    const filtered = followers.filter(f => {
-      let matchSearch = true;
-      if (searchTerm) {
-        const term = searchTerm.toLowerCase();
-        const displayName = (f.displayName || "").toLowerCase();
-        const fullName = (f.fullName || "").toLowerCase();
-        const staffName = (f.staffLink?.staffNameRaw || f.staffLink?.staffName || "").toLowerCase();
-        const phone = (f.phone || "");
-        matchSearch = displayName.includes(term) || fullName.includes(term) || staffName.includes(term) || phone.includes(term);
-      }
-      
+  const removeTones = (str) => {
+    if (!str) return "";
+    return String(str)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .trim();
+  };
+
+  const filtered = followers
+    .filter(f => {
       if (scope === "list_staff" && filterDept && f.department !== filterDept) return false;
       if (scope === "list_citizen" && filterGroup && f.interestGroup !== filterGroup) return false;
-      
-      return matchSearch;
+
+      if (!searchTerm.trim()) return true;
+
+      const term = searchTerm.trim().toLowerCase();
+      const termNoTone = removeTones(searchTerm);
+
+      const displayName = (f.displayName || "").toLowerCase();
+      const fullName = (f.fullName || "").toLowerCase();
+      const staffNameRaw = (f.staffLink?.staffNameRaw || "").toLowerCase();
+      const staffName = (f.staffLink?.staffName || "").toLowerCase();
+      const phone = (f.phone || "");
+
+      const displayNameNoTone = removeTones(f.displayName);
+      const fullNameNoTone = removeTones(f.fullName);
+      const staffNameRawNoTone = removeTones(f.staffLink?.staffNameRaw);
+      const staffNameNoTone = removeTones(f.staffLink?.staffName);
+
+      return (
+        displayName.includes(term) || displayNameNoTone.includes(termNoTone) ||
+        fullName.includes(term) || fullNameNoTone.includes(termNoTone) ||
+        staffNameRaw.includes(term) || staffNameRawNoTone.includes(termNoTone) ||
+        staffName.includes(term) || staffNameNoTone.includes(termNoTone) ||
+        phone.includes(term)
+      );
+    })
+    .sort((a, b) => {
+      // Sắp xếp theo tên cán bộ / tên hiển thị ABC
+      const nameA = a.staffLink?.staffNameRaw || a.fullName || a.displayName || "";
+      const nameB = b.staffLink?.staffNameRaw || b.fullName || b.displayName || "";
+      return nameA.localeCompare(nameB, "vi", { sensitivity: "base" });
     });
   const toggleSelect = (id) => setSelectedIds(p => p.includes(id) ? p.filter(x => x !== id) : [...p, id]);
   const selectAll    = ()   => setSelectedIds(filtered.map(f => f.zaloUserId));

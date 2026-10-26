@@ -79,21 +79,32 @@ export async function POST(request) {
     let targetUsers = []; // [{ zaloUserId, displayName }]
 
     if (scope === 'all_staff' || scope === 'list_staff') {
-      const allStaffLinks = await prisma.staffZaloLink.findMany({ select: { zaloUserId: true } });
+      const allStaffLinks = await prisma.staffZaloLink.findMany({ select: { zaloUserId: true, staffNameRaw: true, staffName: true } });
       const staffZaloIds = allStaffLinks.map(l => l.zaloUserId);
+      const staffNameMap = new Map(allStaffLinks.map(l => [l.zaloUserId, l.staffNameRaw || l.staffName]));
+
       if (scope === 'all_staff') {
         const staffFollowers = await prisma.follower.findMany({
           where: { OR: [{ userType: 'staff' }, { zaloUserId: { in: staffZaloIds } }] },
           select: { zaloUserId: true, displayName: true, fullName: true },
         });
-        targetUsers = staffFollowers.map(f => ({ zaloUserId: f.zaloUserId, displayName: f.fullName || f.displayName || f.zaloUserId }));
+        targetUsers = staffFollowers.map(f => ({
+          zaloUserId: f.zaloUserId,
+          displayName: staffNameMap.get(f.zaloUserId) || f.fullName || f.displayName || f.zaloUserId
+        }));
       } else {
         const picked = await prisma.follower.findMany({
           where: { zaloUserId: { in: userIds } },
           select: { zaloUserId: true, displayName: true, fullName: true },
         });
         const found = new Map(picked.map(f => [f.zaloUserId, f]));
-        targetUsers = userIds.map(id => ({ zaloUserId: id, displayName: found.get(id)?.fullName || found.get(id)?.displayName || id }));
+        targetUsers = userIds.map(id => {
+          const f = found.get(id);
+          return {
+            zaloUserId: id,
+            displayName: staffNameMap.get(id) || f?.fullName || f?.displayName || id
+          };
+        });
       }
     } else if (scope === 'all_citizen' || scope === 'list_citizen') {
       if (scope === 'all_citizen') {
