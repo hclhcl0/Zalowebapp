@@ -276,12 +276,14 @@ export default function FollowersPage() {
   const [isEditLinkModalOpen, setIsEditLinkModalOpen] = useState(false);
   const [updatingLink, setUpdatingLink] = useState(false);
   const [editStaffNameRaw, setEditStaffNameRaw] = useState("");
+  const [editUserCode, setEditUserCode] = useState("");
   const [editDept, setEditDept] = useState("");
   const [editPhone, setEditPhone] = useState("");
 
   const handleOpenEditLink = (link) => {
     setEditingLink(link);
     setEditStaffNameRaw(link.staffNameRaw || "");
+    setEditUserCode(link.userCode || "");
     setEditDept(link.department || "");
     setEditPhone(link.phone || "");
     setIsEditLinkModalOpen(true);
@@ -300,6 +302,7 @@ export default function FollowersPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          userCode: editUserCode.trim() || null,
           staffNameRaw: editStaffNameRaw.trim(),
           department: editDept || null,
           phone: editPhone?.trim() || null,
@@ -418,6 +421,7 @@ export default function FollowersPage() {
       // Chuẩn bị dữ liệu xuất
       const exportData = allLinks.map((link, index) => ({
         "STT": index + 1,
+        "Mã NV OneCDC (user_code)": link.userCode || "",
         "Họ và Tên": link.staffNameRaw,
         "Phòng / Khoa / Bộ phận": link.department || "Chưa chọn",
         "Số điện thoại": link.phone || "Chưa đăng ký",
@@ -434,6 +438,7 @@ export default function FollowersPage() {
       // Cấu hình chiều rộng các cột
       const maxColWidths = [
         { wch: 6 },   // STT
+        { wch: 20 },  // Mã NV OneCDC
         { wch: 25 },  // Họ và Tên
         { wch: 30 },  // Phòng / Khoa
         { wch: 15 },  // SĐT
@@ -779,6 +784,7 @@ export default function FollowersPage() {
         const lowerQ = regSearchQuery.toLowerCase().trim();
         const matchQ = !lowerQ ||
           (l.staffNameRaw && l.staffNameRaw.toLowerCase().includes(lowerQ)) ||
+          (l.userCode && l.userCode.toLowerCase().includes(lowerQ)) ||
           (l.displayName && l.displayName.toLowerCase().includes(lowerQ)) ||
           (l.phone && l.phone.includes(lowerQ)) ||
           (l.department && l.department.toLowerCase().includes(lowerQ)) ||
@@ -1544,7 +1550,14 @@ export default function FollowersPage() {
                               : <div style={{ width: 36, height: 36, borderRadius: "50%", background: "var(--primary-light)", color: "var(--primary)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700 }}>{link.staffNameRaw?.charAt(0) || "?"}</div>}
                           </td>
                           <td>
-                            <div style={{ fontWeight: 700, color: "var(--text)" }}>{link.staffNameRaw}</div>
+                            <div style={{ fontWeight: 700, color: "var(--text)", display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+                              <span>{link.staffNameRaw}</span>
+                              {link.userCode && (
+                                <span style={{ fontSize: "0.7rem", fontWeight: 700, padding: "1px 6px", borderRadius: 6, background: "#e0f2fe", color: "#0369a1", fontFamily: "monospace" }}>
+                                  {link.userCode}
+                                </span>
+                              )}
+                            </div>
                             <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}><code>{link.zaloUserId}</code></div>
                           </td>
                           <td style={{ fontSize: "0.85rem" }}>
@@ -1591,7 +1604,14 @@ export default function FollowersPage() {
                             : (link.staffNameRaw?.charAt(0) || "?")}
                         </div>
                         <div className="mobile-card-body">
-                          <div className="mobile-card-name">{link.staffNameRaw}</div>
+                          <div className="mobile-card-name">
+                            {link.staffNameRaw}
+                            {link.userCode && (
+                              <span style={{ marginLeft: 6, fontSize: "0.7rem", padding: "1px 6px", borderRadius: 6, background: "#e0f2fe", color: "#0369a1", fontFamily: "monospace" }}>
+                                {link.userCode}
+                              </span>
+                            )}
+                          </div>
                           <div className="mobile-card-meta">
                             <span className="mobile-card-phone">{link.department || <em style={{ color: "var(--text-light)", fontSize: "0.75rem" }}>Chưa chọn khoa/phòng</em>}</span>
                           </div>
@@ -1688,6 +1708,11 @@ export default function FollowersPage() {
                 <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>👤 Họ và Tên <span style={{ color: "red" }}>*</span></label>
                 <input type="text" className="form-input" placeholder="Họ và tên..." value={editStaffNameRaw}
                   onChange={e => setEditStaffNameRaw(e.target.value)} style={{ padding: "8px 12px" }} required />
+              </div>
+              <div>
+                <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>🏷️ Mã nhân viên OneCDC (<code>user_code</code>)</label>
+                <input type="text" className="form-input" placeholder="VD: BS_DEMO hoặc NV001 (để nhận webhook nhắc ký)" value={editUserCode}
+                  onChange={e => setEditUserCode(e.target.value)} style={{ padding: "8px 12px", fontFamily: "monospace" }} />
               </div>
               <div>
                 <label style={{ fontSize: "0.8rem", fontWeight: 600, color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>📞 Số điện thoại</label>

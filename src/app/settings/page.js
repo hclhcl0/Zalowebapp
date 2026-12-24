@@ -110,6 +110,19 @@ const SETTING_GROUPS = [
     ],
   },
   {
+    id: "onecdc_ketqua_webhook",
+    icon: "🩺",
+    title: "Webhook Kết quả & BS ký (oneCDC)",
+    desc: "Tiếp nhận sự kiện thong_bao_ket_qua (trả kết quả kèm PIN/URL cổng oneCDC cho bệnh nhân) và nhac_bs_ky_ho_so (nhắc bác sĩ ký hồ sơ). Tuyệt đối không đưa khóa thật vào Git.",
+    fields: [
+      { key: "onecdc_ketqua_webhook_api_key", label: "Khóa bảo mật Kết quả khám bệnh (X-Api-Key)", type: "password", secret: true, placeholder: "Nhấn 'Tạo khóa ngẫu nhiên' hoặc nhập khóa bí mật riêng..." },
+    ],
+    readonly: [
+      { label: "URL Webhook Kết quả khám bệnh (thong_bao_ket_qua)", value: "https://zcdc.ksbtdanang.vn/api/webhook/ket-qua", note: "Sử dụng khóa riêng ở ô bên dưới (hoặc gọi qua https://zcdc.ksbtdanang.vn/webhook)." },
+      { label: "URL Webhook Nhắc ký hồ sơ (nhac_ky)", value: "https://zcdc.ksbtdanang.vn/api/webhook/nhac-ky", note: "Hỗ trợ cả khóa kiểm dịch hiện có lẫn khóa bên dưới. Ánh xạ theo user_code trong tab Người quan tâm OA." },
+    ],
+  },
+  {
     id: "ai_config",
     icon: "🤖",
     title: "Cấu hình AI (Gemini / Groq)",
@@ -1141,18 +1154,36 @@ function SettingsPageContent() {
 
                   return (
                     <div key={field.key} className="form-group">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                         <label className="form-label" htmlFor={field.key}>{field.label}</label>
-                        {field.secret && (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm"
-                            onClick={() => setShowSecrets((p) => ({ ...p, [field.key]: !p[field.key] }))}
-                            style={{ fontSize: "0.75rem", padding: "2px 8px" }}
-                          >
-                            {isVisible ? "🙈 Ẩn" : "👁️ Hiện"}
-                          </button>
-                        )}
+                        <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+                          {field.key === "onecdc_ketqua_webhook_api_key" && (
+                            <button
+                              type="button"
+                              className="btn btn-outline btn-sm"
+                              onClick={() => {
+                                const bytes = new Uint8Array(24);
+                                window.crypto.getRandomValues(bytes);
+                                const randKey = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+                                handleChange(field.key, randKey);
+                                setShowSecrets((p) => ({ ...p, [field.key]: true }));
+                              }}
+                              style={{ fontSize: "0.75rem", padding: "2px 10px" }}
+                            >
+                              🎲 Tạo khóa ngẫu nhiên
+                            </button>
+                          )}
+                          {field.secret && (
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => setShowSecrets((p) => ({ ...p, [field.key]: !p[field.key] }))}
+                              style={{ fontSize: "0.75rem", padding: "2px 8px" }}
+                            >
+                              {isVisible ? "🙈 Ẩn" : "👁️ Hiện"}
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       {field.type === "textarea" ? (
@@ -1200,6 +1231,11 @@ function SettingsPageContent() {
                           <a href="https://developers.zalo.me/docs/official-account" target="_blank" rel="noopener noreferrer" style={{ color: "var(--primary)" }}>
                             Zalo Developers Docs ↗
                           </a>
+                        </p>
+                      )}
+                      {field.key === "onecdc_ketqua_webhook_api_key" && (
+                        <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "4px" }}>
+                          🔒 Sau khi tạo hoặc nhập khóa, nhớ nhấn <strong>💾 Lưu cài đặt</strong> rồi gửi khóa cho đội oneCDC qua kênh bảo mật riêng (không đưa lên Git hay ảnh chụp).
                         </p>
                       )}
                       {field.key === "map_embed_url" && (

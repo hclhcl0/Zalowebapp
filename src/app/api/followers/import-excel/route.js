@@ -50,6 +50,7 @@ export async function POST(request) {
       return -1;
     };
 
+    const idxUserCode = findCol(["user_code", "user code", "mã nv", "ma nv", "mã nhân viên", "ma nhan vien", "mã onecdc", "manv", "mã cán bộ"]);
     const idxName = findCol(["họ và tên", "họ tên", "tennhanvien", "tên"]);
     const idxPhone = findCol(["điện thoại", "sdt", "phone", "sđt"]);
     // Cột Zalo User ID: tìm 'zalo user id', 'zalouserid', 'zalo id', 'user id' và loại trừ cột 'tên zalo'
@@ -80,6 +81,7 @@ export async function POST(request) {
       const phone = idxPhone !== -1 ? cleanPhone(row[idxPhone]) : null;
       const dept = idxDept !== -1 ? String(row[idxDept]).trim() : null;
       const zaloDisplayName = idxZaloName !== -1 ? String(row[idxZaloName]).trim() : null;
+      const userCode = idxUserCode !== -1 && String(row[idxUserCode]).trim() ? String(row[idxUserCode]).trim() : null;
 
       let targetZaloId = null;
       if (idxZaloId !== -1) {
@@ -114,10 +116,12 @@ export async function POST(request) {
             update: {
               staffNameRaw: rawName,
               staffName: normName,
+              ...(userCode && { userCode }),
               ...(dept && { department: dept }),
               ...(phone && { phone }),
             },
             create: {
+              ...(userCode && { userCode }),
               staffNameRaw: rawName,
               staffName: normName,
               zaloUserId: targetZaloId,

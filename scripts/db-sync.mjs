@@ -142,6 +142,7 @@ const statements = [
 
   `CREATE TABLE IF NOT EXISTS "StaffZaloLink" (
     "id" SERIAL NOT NULL,
+    "userCode" TEXT,
     "staffNameRaw" TEXT NOT NULL,
     "staffName" TEXT NOT NULL,
     "zaloUserId" TEXT NOT NULL,
@@ -151,7 +152,13 @@ const statements = [
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "StaffZaloLink_pkey" PRIMARY KEY ("id")
   )`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='StaffZaloLink' AND column_name='userCode') THEN
+      ALTER TABLE "StaffZaloLink" ADD COLUMN "userCode" TEXT;
+    END IF;
+  END $$`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "StaffZaloLink_zaloUserId_key" ON "StaffZaloLink"("zaloUserId")`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "StaffZaloLink_userCode_key" ON "StaffZaloLink"("userCode")`,
 
   `CREATE TABLE IF NOT EXISTS "AiKnowledge" (
     "id" SERIAL NOT NULL,
@@ -364,6 +371,66 @@ const statements = [
     CONSTRAINT "TopicAssignment_pkey" PRIMARY KEY ("id")
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "TopicAssignment_topicCode_key" ON "TopicAssignment"("topicCode")`,
+
+  `CREATE TABLE IF NOT EXISTS "ResultNotification" (
+    "id" SERIAL NOT NULL,
+    "trackingId" TEXT NOT NULL,
+    "event" TEXT NOT NULL DEFAULT 'thong_bao_ket_qua',
+    "sentAt" TIMESTAMP(3) NOT NULL,
+    "visitId" INTEGER NOT NULL,
+    "admissionCode" TEXT NOT NULL,
+    "visitDate" TEXT NOT NULL,
+    "recipientName" TEXT NOT NULL,
+    "recipientPhone" TEXT NOT NULL,
+    "pinExpiresAt" TIMESTAMP(3) NOT NULL,
+    "httpStatus" INTEGER NOT NULL DEFAULT 202,
+    "deliveryStatus" TEXT NOT NULL DEFAULT 'accepted',
+    "deliveryChannel" TEXT,
+    "zaloUserId" TEXT,
+    "zaloErrorCode" INTEGER,
+    "zaloErrorMsg" TEXT,
+    "duplicateCount" INTEGER NOT NULL DEFAULT 0,
+    "lastDuplicateAt" TIMESTAMP(3),
+    "processedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "ResultNotification_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "ResultNotification_trackingId_key" ON "ResultNotification"("trackingId")`,
+  `CREATE INDEX IF NOT EXISTS "ResultNotification_admissionCode_idx" ON "ResultNotification"("admissionCode")`,
+  `CREATE INDEX IF NOT EXISTS "ResultNotification_recipientPhone_idx" ON "ResultNotification"("recipientPhone")`,
+  `CREATE INDEX IF NOT EXISTS "ResultNotification_deliveryStatus_idx" ON "ResultNotification"("deliveryStatus")`,
+  `CREATE INDEX IF NOT EXISTS "ResultNotification_createdAt_idx" ON "ResultNotification"("createdAt")`,
+
+  `CREATE TABLE IF NOT EXISTS "SignReminderNotification" (
+    "id" SERIAL NOT NULL,
+    "trackingId" TEXT NOT NULL,
+    "event" TEXT NOT NULL DEFAULT 'nhac_ky',
+    "sentAt" TIMESTAMP(3) NOT NULL,
+    "remindDate" TEXT NOT NULL,
+    "totalDocs" INTEGER NOT NULL,
+    "detailJson" TEXT,
+    "signUrl" TEXT NOT NULL,
+    "userCode" TEXT,
+    "recipientName" TEXT NOT NULL,
+    "targetZaloUserId" TEXT NOT NULL,
+    "isTest" BOOLEAN NOT NULL DEFAULT false,
+    "httpStatus" INTEGER NOT NULL DEFAULT 202,
+    "deliveryStatus" TEXT NOT NULL DEFAULT 'accepted',
+    "zaloErrorCode" INTEGER,
+    "zaloErrorMsg" TEXT,
+    "duplicateCount" INTEGER NOT NULL DEFAULT 0,
+    "lastDuplicateAt" TIMESTAMP(3),
+    "processedAt" TIMESTAMP(3),
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "SignReminderNotification_pkey" PRIMARY KEY ("id")
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS "SignReminderNotification_trackingId_key" ON "SignReminderNotification"("trackingId")`,
+  `CREATE INDEX IF NOT EXISTS "SignReminderNotification_userCode_idx" ON "SignReminderNotification"("userCode")`,
+  `CREATE INDEX IF NOT EXISTS "SignReminderNotification_remindDate_idx" ON "SignReminderNotification"("remindDate")`,
+  `CREATE INDEX IF NOT EXISTS "SignReminderNotification_deliveryStatus_idx" ON "SignReminderNotification"("deliveryStatus")`,
+  `CREATE INDEX IF NOT EXISTS "SignReminderNotification_createdAt_idx" ON "SignReminderNotification"("createdAt")`,
 ];
 
 console.log('🔄 DB Sync: Đang tạo các bảng còn thiếu...');

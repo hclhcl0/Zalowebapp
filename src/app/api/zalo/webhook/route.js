@@ -684,8 +684,10 @@ async function handleUnfollow(userId) {
 // ============================================================
 async function handleTestResultLookup(userId, code) {
   if (!code) return;
+  const cleanCode = code.trim().toUpperCase();
+
   const result = await prisma.testResult.findUnique({
-    where: { resultCode: code.toUpperCase() },
+    where: { resultCode: cleanCode },
   });
 
   if (result) {
@@ -696,11 +698,35 @@ async function handleTestResultLookup(userId, code) {
       `Ngày xét nghiệm: ${new Date(result.testedAt).toLocaleDateString("vi-VN")}\n` +
       `Kết quả:\n${result.content}`
     );
-  } else {
+    return;
+  }
+
+  let hotline = "1900988975";
+  try {
+    const dbConfig = await prisma.systemConfig.findUnique({ where: { key: "hotline_main" } });
+    if (dbConfig?.value) hotline = dbConfig.value;
+  } catch {}
+
+  // Kiểm tra xem hồ sơ đã được OneCDC gửi thông báo PIN sang ZCDC chưa (không trả PIN cũ)
+  const notif = await prisma.resultNotification.findFirst({
+    where: { admissionCode: { equals: cleanCode, mode: "insensitive" } },
+    orderBy: { createdAt: "desc" },
+    select: { admissionCode: true, visitDate: true },
+  }).catch(() => null);
+
+  if (notif) {
     await sendTextMessage(
       userId,
-      `Không tìm thấy kết quả với mã "${code.toUpperCase()}".\n` +
-      `Vui lòng kiểm tra lại mã tra cứu hoặc liên hệ CDC Đà Nẵng: 0236.3822.116`
+      `Hồ sơ ${notif.admissionCode} (ngày khám ${notif.visitDate}) đã được xử lý trả kết quả.\n` +
+      `Vì lý do bảo mật thông tin y tế, hệ thống không lưu trữ lại mã PIN.\n` +
+      `Vui lòng mở tin nhắn thông báo trước đó để lấy link và mã PIN, hoặc liên hệ quầy trả kết quả / hotline ${hotline} để được cấp lại PIN mới trên cổng OneCDC.`
     );
+    return;
   }
+
+  await sendTextMessage(
+    userId,
+    `Không tìm thấy kết quả với mã "${cleanCode}".\n` +
+    `Vui lòng kiểm tra lại mã tra cứu hoặc liên hệ CDC Đà Nẵng: ${hotline}`
+  );
 }

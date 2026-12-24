@@ -150,6 +150,7 @@ export async function GET(request) {
       ...(fetchAll ? {} : { take: 100 }),
       select: {
         id: true,
+        userCode: true,
         staffNameRaw: true,
         department: true,
         zaloUserId: true,
@@ -194,11 +195,14 @@ export async function GET(request) {
           if (!bestRecord.department && group[i].department) {
             bestRecord.department = group[i].department;
           }
+          if (!bestRecord.userCode && group[i].userCode) {
+            bestRecord.userCode = group[i].userCode;
+          }
           duplicateIdsToDelete.push(group[i].id);
         }
         
         // Cập nhật lại bản ghi giữ lại trong database nếu có thay đổi
-        if (bestRecord.staffNameRaw !== group[0].staffNameRaw || bestRecord.department !== group[0].department) {
+        if (bestRecord.staffNameRaw !== group[0].staffNameRaw || bestRecord.department !== group[0].department || bestRecord.userCode !== group[0].userCode) {
           (async () => {
             try {
               await prisma.staffZaloLink.update({
@@ -206,7 +210,8 @@ export async function GET(request) {
                 data: {
                   staffNameRaw: bestRecord.staffNameRaw,
                   staffName: bestRecord.staffName,
-                  department: bestRecord.department
+                  department: bestRecord.department,
+                  ...(bestRecord.userCode ? { userCode: bestRecord.userCode } : {}),
                 }
               });
             } catch (e) {

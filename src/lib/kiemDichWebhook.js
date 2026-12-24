@@ -383,8 +383,9 @@ export function formatZaloMessage(payload) {
  * Hàm điều phối chính xử lý Webhook
  * @param {Request} request Next.js request
  * @param {string|null} forcedEvent Gán cứng event nếu gọi từ endpoint riêng (ví dụ 'chuyen_ke_toan' hoặc 'ke_toan_tu_choi')
+ * @param {{ preParsedBody?: any }} options Tùy chọn truyền body đã parse sẵn
  */
-export async function processKiemDichWebhook(request, forcedEvent = null) {
+export async function processKiemDichWebhook(request, forcedEvent = null, options = {}) {
   // 1. Kiểm tra API Key
   const isAuthorized = await validateApiKey(request);
   if (!isAuthorized) {
@@ -399,17 +400,19 @@ export async function processKiemDichWebhook(request, forcedEvent = null) {
   }
 
   // 2. Parse dữ liệu JSON
-  let body;
-  try {
-    body = await request.json();
-  } catch (err) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: "Body không đúng định dạng JSON: " + err.message,
-      },
-      { status: 400 }
-    );
+  let body = options?.preParsedBody;
+  if (body === undefined) {
+    try {
+      body = await request.json();
+    } catch (err) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Body không đúng định dạng JSON: " + err.message,
+        },
+        { status: 400 }
+      );
+    }
   }
 
   // 3. Xác định sự kiện

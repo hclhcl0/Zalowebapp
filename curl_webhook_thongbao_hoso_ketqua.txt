@@ -1,0 +1,79 @@
+WEBHOOK THONG BAO KET QUA KHAM BENH & NHAC KY - ONECDC -> ZCDC
+=======================================================================
+Thay <URL> (VD: zcdc.ksbtdanang.vn) va <KHOA> bang khoa API that trao doi qua kenh rieng.
+TUYET DOI KHONG dua khoa API that vao Git, log hay anh chup.
+
+Endpoint ho tro:
+- Chuyen biet Thong bao ket qua:     https://<URL>/api/webhook/ket-qua
+- Chuyen biet Nhac ky ho so:         https://<URL>/api/webhook/nhac-ky
+- Tong hop (tu phan loai theo event): https://<URL>/webhook
+
+--------------------------------------------------------------
+1. THONG BAO KET QUA CHO BENH NHAN (event = thong_bao_ket_qua)
+--------------------------------------------------------------
+Phan hoi ZCDC:
+- HTTP 202: { "success": true, "tracking_id": "...", "status": "accepted" }
+- HTTP 200: { "success": true, "tracking_id": "...", "status": "duplicate" }
+- HTTP 401: { "success": false, "error": "unauthorized" }
+- HTTP 400: { "success": false, "error": "invalid_payload" }
+
+curl -X POST "https://<URL>/api/webhook/ket-qua" \
+  -H "Content-Type: application/json; charset=utf-8" \
+  -H "X-Api-Key: <KHOA>" \
+  --max-time 10 \
+  --data-binary '{
+  "event": "thong_bao_ket_qua",
+  "tracking_id": "11111111111141118111111111111111",
+  "sent_at": "2026-12-24T07:40:53+07:00",
+  "recipient": {
+    "ten": "Nguyễn Văn A",
+    "sdt": "0905123456"
+  },
+  "luot_kham": {
+    "id": 1234,
+    "so_tiep_nhan": "TN-2026-001234",
+    "ngay_kham": "2026-12-24"
+  },
+  "tra_cuu": {
+    "url": "https://dnonecdc.kclgroup.vn/ket-qua/luot/11111111-1111-4111-8111-111111111111",
+    "pin": "00123456",
+    "het_han": "2027-01-23T07:40:53+07:00"
+  },
+  "noi_dung": "[CDC Đà Nẵng] Bạn đã có kết quả khám bệnh tại Trung tâm Kiểm soát bệnh tật thành phố Đà Nẵng. Mã PIN của bạn là 00123456. Vui lòng truy cập https://dnonecdc.kclgroup.vn/ket-qua/luot/11111111-1111-4111-8111-111111111111 để xem kết quả. PIN có hiệu lực đến 07:40 ngày 23/01/2027. Vui lòng giữ kín mã PIN."
+}'
+
+--------------------------------------------------------------
+2. NHAC HOAN TAT KY PHIEU CHO BAC SI / NHAN VIEN (event = nhac_ky)
+--------------------------------------------------------------
+Phan hoi ZCDC:
+- HTTP 202: { "success": true, "status": "accepted", "tracking_id": "..." }
+- HTTP 200: { "success": true, "status": "duplicate", "tracking_id": "..." }
+- HTTP 401: { "success": false, "error": "unauthorized" }
+- HTTP 400: { "success": false, "error": "invalid_payload" }
+- HTTP 422: { "success": false, "error": "unmapped_recipient" }
+
+curl -X POST "https://<URL>/api/webhook/nhac-ky" \
+  -H "Content-Type: application/json; charset=utf-8" \
+  -H "X-Api-Key: <KHOA>" \
+  --max-time 10 \
+  --data-binary '{
+  "event": "nhac_ky",
+  "tracking_id": "11111111111151118111111111111111",
+  "sent_at": "2026-12-25T16:00:00+07:00",
+  "recipient": {
+    "user_code": "BS_DEMO",
+    "ten": "Bác sĩ thử nghiệm",
+    "zalo_user_id": "ZALO_ID_GIA_MINH_HOA"
+  },
+  "nhac_ky": {
+    "ngay_nhac": "2026-12-25",
+    "tong_phieu": 3,
+    "chi_tiet": {
+      "Phiếu khám bệnh": 2,
+      "XNHL - Phiếu kết quả (ký C1)": 1
+    },
+    "url": "https://dnonecdc.kclgroup.vn"
+  },
+  "is_test": false,
+  "noi_dung": "ONECDC — NHẮC HOÀN TẤT KÝ PHIẾU\n\nKính gửi Anh/Chị Bác sĩ thử nghiệm,\nAnh/Chị đang có 3 phiếu chờ ký trên hệ thống OneCDC.\n\nVui lòng truy cập https://dnonecdc.kclgroup.vn, đăng nhập và vào Ký số → Ký số đích danh → Chưa ký để xem và xử lý."
+}'

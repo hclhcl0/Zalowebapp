@@ -34,7 +34,7 @@ const nextConfig = {
       },
       {
         source: "/webhook",
-        destination: "/api/webhook/kiem-dich",
+        destination: "/api/webhook/onecdc",
       },
     ];
   },

@@ -52,7 +52,7 @@ export async function PUT(request, { params }) {
     if (!id) return NextResponse.json({ error: "ID không hợp lệ" }, { status: 400 });
 
     const body = await request.json();
-    const { staffNameRaw, department, phone } = body;
+    const { staffNameRaw, department, phone, userCode } = body;
 
     if (!staffNameRaw?.trim()) {
       return NextResponse.json({ error: "Vui lòng nhập họ và tên nhân viên" }, { status: 400 });
@@ -62,6 +62,23 @@ export async function PUT(request, { params }) {
     const currentLink = await prisma.staffZaloLink.findUnique({ where: { id } });
     if (!currentLink) {
       return NextResponse.json({ error: "Không tìm thấy liên kết cần sửa" }, { status: 404 });
+    }
+
+    // Kiểm tra trùng mã nhân viên OneCDC (userCode) nếu có nhập
+    const normalizedUserCode = typeof userCode === "string" && userCode.trim() ? userCode.trim() : null;
+    if (normalizedUserCode) {
+      const conflictCode = await prisma.staffZaloLink.findFirst({
+        where: {
+          id: { not: id },
+          userCode: { equals: normalizedUserCode, mode: "insensitive" },
+        },
+        select: { id: true, staffNameRaw: true, userCode: true },
+      });
+      if (conflictCode) {
+        return NextResponse.json({
+          error: `Mã nhân viên "${normalizedUserCode}" đã được gán cho "${conflictCode.staffNameRaw}".`
+        }, { status: 409 });
+      }
     }
 
     const staffName = normalizeName(staffNameRaw);
@@ -84,6 +101,7 @@ export async function PUT(request, { params }) {
     const updatedLink = await prisma.staffZaloLink.update({
       where: { id },
       data: {
+        ...(userCode !== undefined && { userCode: normalizedUserCode }),
         staffNameRaw: staffNameRaw.trim(),
         staffName,
         department: department || null,

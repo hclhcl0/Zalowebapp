@@ -142,6 +142,7 @@ model MessageLog {
 
 model StaffZaloLink {
   id           Int      @id @default(autoincrement())
+  userCode     String?  @unique // Mã nhân viên trên OneCDC để ánh xạ webhook nhac_ky
   staffNameRaw String
   staffName    String
   zaloUserId   String   @unique
@@ -244,4 +245,69 @@ model TopicAssignment {
   notifyZalo      Boolean  @default(true) // Có bắn tin Zalo cảnh báo không
   keywords        String?  // Các từ khóa nhận diện: "tiêm, vắc xin, sởi, dại, chó cắn..."
   updatedAt       DateTime @updatedAt
+}
+
+// ============================================================
+// ĐỐI SOÁT WEBHOOK TRẢ KẾT QUẢ KHÁM BỆNH (ONECDC -> ZCDC)
+// Chỉ lưu metadata đối soát tracking_id — tuyệt đối không lưu PIN, API key hay full payload
+// ============================================================
+model ResultNotification {
+  id              Int       @id @default(autoincrement())
+  trackingId      String    @unique
+  event           String    @default("thong_bao_ket_qua")
+  sentAt          DateTime
+  visitId         Int
+  admissionCode   String
+  visitDate       String
+  recipientName   String
+  recipientPhone  String
+  pinExpiresAt    DateTime
+  httpStatus      Int       @default(202)
+  deliveryStatus  String    @default("accepted") // accepted | sent_oa | not_linked | failed_not_followed | failed_expired_7d | failed_zalo_api
+  deliveryChannel String?
+  zaloUserId      String?
+  zaloErrorCode   Int?
+  zaloErrorMsg    String?
+  duplicateCount  Int       @default(0)
+  lastDuplicateAt DateTime?
+  processedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([admissionCode])
+  @@index([recipientPhone])
+  @@index([deliveryStatus])
+  @@index([createdAt])
+}
+
+// ============================================================
+// ĐỐI SOÁT WEBHOOK NHẮC KÝ HỒ SƠ (ONECDC -> ZCDC)
+// ============================================================
+model SignReminderNotification {
+  id               Int       @id @default(autoincrement())
+  trackingId       String    @unique
+  event            String    @default("nhac_ky")
+  sentAt           DateTime
+  remindDate       String
+  totalDocs        Int
+  detailJson       String?
+  signUrl          String
+  userCode         String?
+  recipientName    String
+  targetZaloUserId String
+  isTest           Boolean   @default(false)
+  httpStatus       Int       @default(202)
+  deliveryStatus   String    @default("accepted") // accepted | sent_oa | failed_not_followed | failed_expired_7d | failed_zalo_api
+  zaloErrorCode    Int?
+  zaloErrorMsg     String?
+  duplicateCount   Int       @default(0)
+  lastDuplicateAt  DateTime?
+  processedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([userCode])
+  @@index([remindDate])
+  @@index([deliveryStatus])
+  @@index([createdAt])
 }
