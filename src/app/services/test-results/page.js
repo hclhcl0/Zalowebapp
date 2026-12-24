@@ -14,7 +14,7 @@ const STATUS_META = {
 
 function fmtDateTime(dt) {
   if (!dt) return "—";
-  return new Date(dt).toLocaleString("vi-VN");
+  return new Date(dt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 }
 
 function parseDetailJson(raw) {

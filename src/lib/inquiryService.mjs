@@ -290,7 +290,7 @@ export async function createInquiryAndNotifyStaff({
         `📋 Chủ đề: ${topic.topicLabel}\n` +
         `👤 Người hỏi: ${citizenName} (Zalo ID: ${zaloUserId})\n` +
         `🏢 Đơn vị phụ trách: ${topic.department}\n` +
-        `⏰ Thời gian: ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} - ${new Date().toLocaleDateString("vi-VN")}\n\n` +
+        `⏰ Thời gian: ${new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" })} - ${new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\n\n` +
         `❓ Nội dung câu hỏi:\n"${question}"\n\n` +
         `👉 Cán bộ phụ trách vui lòng truy cập Trang quản trị ZCDC (Mục "Hỏi đáp & Tiếp nhận") để xem chi tiết và phản hồi cho người dân.`;
 

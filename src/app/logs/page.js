@@ -31,7 +31,10 @@ function formatRelativeTime(date) {
   if (diffMin < 60) return `${diffMin} phút trước`;
   if (diffHr < 24) return `${diffHr} giờ trước`;
   if (diffDay < 30) return `${diffDay} ngày trước`;
-  return new Intl.DateTimeFormat("vi-VN", { dateStyle: "short" }).format(new Date(date));
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(new Date(date));
 }
 
 function formatDateFull(date) {
@@ -39,6 +42,7 @@ function formatDateFull(date) {
   return new Intl.DateTimeFormat("vi-VN", {
     dateStyle: "medium",
     timeStyle: "medium",
+    timeZone: "Asia/Ho_Chi_Minh",
   }).format(new Date(date));
 }
 

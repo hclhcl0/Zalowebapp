@@ -27,7 +27,7 @@ export async function PATCH(request, { params }) {
         templateId: process.env.ZNS_TEMPLATE_APPOINTMENT_ID || "your_template_id",
         templateData: {
           name: updated.fullName,
-          date: new Date(updated.appointedAt).toLocaleDateString("vi-VN"),
+          date: new Date(updated.appointedAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
           service: updated.vaccineType,
         },
       });

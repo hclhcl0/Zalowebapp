@@ -695,7 +695,7 @@ async function handleTestResultLookup(userId, code) {
       userId,
       `Kết quả xét nghiệm - Mã: ${result.resultCode}\n` +
       `Họ tên: ${result.fullName}\n` +
-      `Ngày xét nghiệm: ${new Date(result.testedAt).toLocaleDateString("vi-VN")}\n` +
+      `Ngày xét nghiệm: ${new Date(result.testedAt).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\n` +
       `Kết quả:\n${result.content}`
     );
     return;
