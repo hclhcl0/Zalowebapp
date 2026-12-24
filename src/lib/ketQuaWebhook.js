@@ -12,7 +12,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server.js";
 import { prisma } from "./prisma.js";
 import { sendTextMessage } from "./zalo.js";
-import { findRecipientZalo, normalizePhoneVariants } from "./kiemDichWebhook.js";
+import { findRecipientZalo, normalizePhoneVariants, getExpectedApiKey } from "./kiemDichWebhook.js";
 
 export const ISO_WITH_TZ_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const DATE_YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
@@ -91,6 +91,9 @@ export async function getAllConfiguredOneCdcKeys() {
     });
     if (kdCfg?.value?.trim()) {
       keys.push({ scope: "kiemdich", key: kdCfg.value.trim() });
+    } else {
+      const expectedKdKey = await getExpectedApiKey();
+      if (expectedKdKey) keys.push({ scope: "kiemdich", key: expectedKdKey });
     }
   } catch {}
 

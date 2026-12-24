@@ -134,6 +134,7 @@ export default async function LogsPage({ searchParams }) {
   const specialNames = {
     __broadcast_staff__: "Tất cả cán bộ nhân viên CDC",
     __registration_campaign__: "Chiến dịch gửi link đăng ký",
+    __not_linked__: "Chưa liên kết Zalo OA",
   };
 
   // Định dạng các bản ghi hiển thị
@@ -158,6 +159,7 @@ export default async function LogsPage({ searchParams }) {
     let badgeBg = "#f1f5f9";
     let badgeColor = "#475569";
     let icon = "activity";
+    let errorNote = null;
 
     if (log.type === "follow") {
       badgeLabel = "Quan tâm (Follow)";
@@ -174,6 +176,27 @@ export default async function LogsPage({ searchParams }) {
       badgeBg = "#fef3c7";
       badgeColor = "#92400e";
       icon = "broadcast";
+    } else if (log.type === "webhook_kiemdich") {
+      let parsed = {};
+      try { parsed = log.rawPayload ? JSON.parse(log.rawPayload) : {}; } catch {}
+      const hasErr = Boolean(parsed.sendError) || log.zaloUserId === "__not_linked__" || (parsed.zaloResult?.error && parsed.zaloResult.error !== 0);
+      badgeLabel = hasErr ? "🚢 Kiểm dịch (Lỗi gửi)" : "🚢 Kiểm dịch oneCDC";
+      badgeBg = hasErr ? "#fee2e2" : "#dcfce7";
+      badgeColor = hasErr ? "#991b1b" : "#166534";
+      if (parsed.sendError) errorNote = `Lỗi gửi Zalo: ${parsed.sendError}`;
+      else if (parsed.reason) errorNote = parsed.reason;
+    } else if (log.type === "webhook_nhac_ky") {
+      let parsed = {};
+      try { parsed = log.rawPayload ? JSON.parse(log.rawPayload) : {}; } catch {}
+      const hasErr = parsed.zalo_error_code && parsed.zalo_error_code !== 0;
+      badgeLabel = hasErr ? "📝 Nhắc ký (Lỗi gửi)" : "📝 Nhắc ký oneCDC";
+      badgeBg = hasErr ? "#fee2e2" : "#e0f2fe";
+      badgeColor = hasErr ? "#991b1b" : "#0369a1";
+      if (parsed.sendError) errorNote = `Lỗi gửi Zalo: ${parsed.sendError}`;
+    } else if (log.type === "webhook_ketqua") {
+      badgeLabel = "🔬 Kết quả oneCDC";
+      badgeBg = "#f0fdf4";
+      badgeColor = "#166534";
     } else if (log.direction === "inbound") {
       badgeLabel = "📥 Người dân nhắn";
       badgeBg = "#dbeafe";
@@ -206,6 +229,7 @@ export default async function LogsPage({ searchParams }) {
       avatarUrl,
       department: staff?.department || null,
       content: log.content || "(Không có nội dung văn bản)",
+      errorNote,
       badgeLabel,
       badgeBg,
       badgeColor,
@@ -370,6 +394,9 @@ export default async function LogsPage({ searchParams }) {
               { key: "follow", label: "🟢 Quan tâm" },
               { key: "unfollow", label: "🔴 Hủy quan tâm" },
               { key: "broadcast", label: "📢 Chiến dịch" },
+              { key: "webhook_kiemdich", label: "🚢 Kiểm dịch oneCDC" },
+              { key: "webhook_nhac_ky", label: "📝 Nhắc ký oneCDC" },
+              { key: "webhook_ketqua", label: "🔬 Kết quả oneCDC" },
             ].map((pill) => {
               const isActive = typeFilter === pill.key;
               return (
@@ -594,6 +621,11 @@ export default async function LogsPage({ searchParams }) {
                       >
                         {log.content}
                       </div>
+                      {log.errorNote && (
+                        <div style={{ marginTop: "6px", fontSize: "0.78rem", color: "#991b1b", fontWeight: 600 }}>
+                          ⚠️ {log.errorNote}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))

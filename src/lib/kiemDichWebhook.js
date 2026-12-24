@@ -140,16 +140,33 @@ export async function findRecipientZalo(recipient) {
   const rawPhone = recipient.sdt || recipient.phone || recipient.dien_thoai || "";
   const rawName = recipient.ten || recipient.name || recipient.ho_ten || "";
 
-  // 1. Tìm theo SĐT
+  // 1. Tìm theo SĐT (hỗ trợ cả định dạng DB chứa khoảng trắng/dấu chấm)
   if (rawPhone) {
     const phoneVariants = normalizePhoneVariants(rawPhone);
+    const digits = String(rawPhone).replace(/[^\d]/g, "");
+    const canonical = digits.startsWith("84") && digits.length >= 11 ? "0" + digits.slice(2) : digits.length === 9 ? "0" + digits : digits;
+    const stripToLocal0 = (p) => {
+      const d = String(p || "").replace(/[^\d]/g, "");
+      if (!d) return "";
+      if (d.startsWith("84") && d.length >= 11) return "0" + d.slice(2);
+      if (d.length === 9) return "0" + d;
+      return d;
+    };
 
     // 1a. Tra trong bảng StaffZaloLink (Ưu tiên danh sách cán bộ CDC đã liên kết)
-    const staffByPhone = await prisma.staffZaloLink.findFirst({
+    let staffByPhone = await prisma.staffZaloLink.findFirst({
       where: {
         phone: { in: phoneVariants },
       },
     });
+
+    if (!staffByPhone && canonical.length >= 4) {
+      const candidates = await prisma.staffZaloLink.findMany({
+        where: { phone: { endsWith: canonical.slice(-4) } },
+        take: 25,
+      });
+      staffByPhone = candidates.find((s) => stripToLocal0(s.phone) === canonical) || null;
+    }
 
     if (staffByPhone?.zaloUserId) {
       return {
@@ -163,11 +180,19 @@ export async function findRecipientZalo(recipient) {
     }
 
     // 1b. Tra trong bảng Follower theo SĐT
-    const followerByPhone = await prisma.follower.findFirst({
+    let followerByPhone = await prisma.follower.findFirst({
       where: {
         phone: { in: phoneVariants },
       },
     });
+
+    if (!followerByPhone && canonical.length >= 4) {
+      const candidates = await prisma.follower.findMany({
+        where: { phone: { endsWith: canonical.slice(-4) } },
+        take: 25,
+      });
+      followerByPhone = candidates.find((f) => stripToLocal0(f.phone) === canonical) || null;
+    }
 
     if (followerByPhone?.zaloUserId) {
       return {

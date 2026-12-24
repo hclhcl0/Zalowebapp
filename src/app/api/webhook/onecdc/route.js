@@ -7,7 +7,7 @@
  * - ke_toan_tu_choi   (Thu phí kiểm dịch: Kế toán từ chối phiếu)
  */
 import { NextResponse, after } from "next/server";
-import { processKiemDichWebhook } from "@/lib/kiemDichWebhook";
+import { processKiemDichWebhook, validateApiKey } from "@/lib/kiemDichWebhook";
 import {
   getKetQuaConfiguredKey,
   processKetQuaWebhook,
@@ -22,7 +22,8 @@ export const dynamic = "force-dynamic";
 export async function POST(request) {
   // Kiểm tra X-Api-Key TRƯỚC khi parse payload để đảm bảo fail-fast 401
   const headerAuth = await validateOneCdcHeaderKey(request, ["ketqua", "kiemdich"]);
-  if (!headerAuth.valid) {
+  const kiemDichAuthFallback = !headerAuth.valid ? await validateApiKey(request) : false;
+  if (!headerAuth.valid && !kiemDichAuthFallback) {
     return NextResponse.json({ success: false, error: "unauthorized" }, { status: 401 });
   }
 
