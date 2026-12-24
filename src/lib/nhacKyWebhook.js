@@ -1,10 +1,11 @@
 /**
  * Module xử lý Webhook Nhắc ký hồ sơ (event = nhac_ky) từ OneCDC -> ZCDC -> Zalo OA
- * Tuân thủ chặt chẽ đặc tả:
+ * Tuân thủ chặt chẽ đặc tả cập nhật:
  * - Xác thực X-Api-Key trước khi xử lý, không ghi khóa vào log.
- * - is_test=false: chỉ ánh xạ người nhận qua recipient.user_code -> StaffZaloLink.userCode. Không suy từ noi_dung.
- * - is_test=true: chỉ gửi tới recipient.zalo_user_id thử nghiệm.
- * - Không ánh xạ được đích nhận -> trả HTTP 422, không đưa vào hàng đợi, không gửi.
+ * - is_test=false: gửi Zalo theo recipient.sdt (chuỗi 10 số bắt đầu bằng 0).
+ *   recipient.user_code chỉ dùng để đối soát, không dùng định tuyến; không suy từ noi_dung.
+ * - is_test=true: user_code=null; chỉ gửi tới recipient.zalo_user_id thử nghiệm.
+ * - SĐT/người nhận không hợp lệ hoặc không ánh xạ được -> trả HTTP 422, không đưa vào hàng đợi, không gửi.
  * - Chống gửi trùng nguyên tử theo tracking_id (kể cả khi đến đồng thời).
  */
 import { NextResponse } from "next/server.js";
@@ -15,8 +16,10 @@ import {
   isValidCalendarDate,
   isValidIsoWithTz,
   TRACKING_ID_REGEX,
+  PHONE_10_REGEX,
   mapZaloErrorToStatus,
   validateOneCdcHeaderKey,
+  findZaloIdByPhone,
 } from "./ketQuaWebhook.js";
 
 const ZALO_ID_REGEX = /^\d{6,32}$/;
@@ -26,7 +29,7 @@ function safeTracking(val) {
 }
 
 /**
- * Kiểm tra cấu trúc payload nhac_ky (HTTP 400 nếu sai định dạng).
+ * Kiểm tra cấu trúc payload nhac_ky (HTTP 400 nếu sai kiểu/thiếu trường bắt buộc).
  */
 export function validateNhacKyPayload(rawBody) {
   if (!isPlainObject(rawBody)) return { valid: false };
@@ -48,6 +51,9 @@ export function validateNhacKyPayload(rawBody) {
     return { valid: false };
   }
   if (recipient.user_code !== undefined && recipient.user_code !== null && typeof recipient.user_code !== "string") {
+    return { valid: false };
+  }
+  if (recipient.sdt !== undefined && recipient.sdt !== null && typeof recipient.sdt !== "string") {
     return { valid: false };
   }
   if (recipient.zalo_user_id !== undefined && recipient.zalo_user_id !== null && typeof recipient.zalo_user_id !== "string") {
@@ -94,6 +100,7 @@ export function validateNhacKyPayload(rawBody) {
       isTest: is_test,
       recipientName: typeof recipient.ten === "string" && recipient.ten.trim() ? recipient.ten.trim() : "Thử nghiệm",
       userCode: typeof recipient.user_code === "string" && recipient.user_code.trim() ? recipient.user_code.trim() : null,
+      recipientPhone: typeof recipient.sdt === "string" && recipient.sdt.trim() ? recipient.sdt.trim() : null,
       providedZaloId:
         typeof recipient.zalo_user_id === "string" && recipient.zalo_user_id.trim()
           ? recipient.zalo_user_id.trim()
@@ -111,9 +118,9 @@ export function validateNhacKyPayload(rawBody) {
 /**
  * Ánh xạ người nhận theo quy tắc OneCDC:
  * - is_test = true: chỉ gửi tới recipient.zalo_user_id thử nghiệm.
- * - is_test = false: chỉ ánh xạ qua recipient.user_code -> StaffZaloLink.userCode.
+ * - is_test = false: định tuyến theo recipient.sdt (chuỗi 10 số bắt đầu bằng 0); user_code chỉ lưu đối soát.
  */
-export async function resolveNhacKyRecipient({ isTest, userCode, providedZaloId }) {
+export async function resolveNhacKyRecipient({ isTest, recipientPhone, providedZaloId }) {
   if (isTest) {
     if (!providedZaloId || !ZALO_ID_REGEX.test(providedZaloId)) {
       return { ok: false, reason: "invalid_test_zalo_user_id" };
@@ -125,30 +132,19 @@ export async function resolveNhacKyRecipient({ isTest, userCode, providedZaloId 
     };
   }
 
-  if (!userCode) {
-    return { ok: false, reason: "missing_user_code" };
+  if (!recipientPhone || !PHONE_10_REGEX.test(recipientPhone)) {
+    return { ok: false, reason: "invalid_recipient_phone" };
   }
 
-  const staff = await prisma.staffZaloLink.findFirst({
-    where: {
-      userCode: { equals: userCode, mode: "insensitive" },
-    },
-    select: {
-      zaloUserId: true,
-      staffNameRaw: true,
-      userCode: true,
-    },
-  });
-
-  if (!staff?.zaloUserId) {
-    return { ok: false, reason: "user_code_not_mapped" };
+  const zaloUserId = await findZaloIdByPhone(recipientPhone, { preferStaff: true });
+  if (!zaloUserId) {
+    return { ok: false, reason: "phone_not_linked_to_zalo" };
   }
 
   return {
     ok: true,
-    targetZaloUserId: staff.zaloUserId,
-    mappedStaffName: staff.staffNameRaw,
-    mappedBy: "user_code",
+    targetZaloUserId: zaloUserId,
+    mappedBy: "sdt",
   };
 }
 
@@ -306,15 +302,15 @@ export async function processNhacKyWebhook(request, options = {}) {
         { status: 200 }
       );
     }
-  } catch (err) {
+  } catch {
     console.error(`[Webhook NhacKy] tracking_id=${data.trackingId} http=500 db_lookup_error`);
     return NextResponse.json({ success: false, error: "internal_error" }, { status: 500 });
   }
 
-  // 5. Ánh xạ đích nhận Zalo (422 nếu không ánh xạ được)
+  // 5. Ánh xạ đích nhận Zalo (422 nếu SĐT/đích thử không hợp lệ hoặc chưa liên kết Zalo)
   const resolved = await resolveNhacKyRecipient({
     isTest: data.isTest,
-    userCode: data.userCode,
+    recipientPhone: data.recipientPhone,
     providedZaloId: data.providedZaloId,
   });
 
@@ -340,7 +336,8 @@ export async function processNhacKyWebhook(request, options = {}) {
         detailJson: data.detailJson,
         signUrl: data.signUrl,
         userCode: data.userCode,
-        recipientName: resolved.mappedStaffName || data.recipientName,
+        recipientName: data.recipientName,
+        recipientPhone: data.recipientPhone,
         targetZaloUserId: resolved.targetZaloUserId,
         isTest: data.isTest,
         httpStatus: 202,
@@ -373,7 +370,6 @@ export async function processNhacKyWebhook(request, options = {}) {
     dispatchNhacKyZaloMessage({
       ...data,
       targetZaloUserId: resolved.targetZaloUserId,
-      recipientName: resolved.mappedStaffName || data.recipientName,
     }).catch((err) => {
       console.error(`[Webhook NhacKy] Lỗi nền tracking_id=${data.trackingId}:`, err?.message);
     });

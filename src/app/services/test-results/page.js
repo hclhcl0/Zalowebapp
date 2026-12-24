@@ -200,7 +200,7 @@ export default function TestResults() {
               placeholder={
                 activeType === "ket_qua"
                   ? "Tìm theo tracking_id, số tiếp nhận (TN-...), họ tên hoặc SĐT..."
-                  : "Tìm theo tracking_id, user_code, tên bác sĩ hoặc Zalo ID..."
+                  : "Tìm theo tracking_id, SĐT, user_code, tên bác sĩ hoặc Zalo ID..."
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -322,7 +322,11 @@ export default function TestResults() {
                             )}
                           </div>
                           <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontFamily: "monospace" }}>
-                            {item.userCode ? `user_code: ${item.userCode}` : `Zalo ID: ${item.targetZaloUserId}`}
+                            {[
+                              item.recipientPhone && `SĐT: ${item.recipientPhone}`,
+                              item.userCode && `user_code: ${item.userCode}`,
+                              !item.recipientPhone && !item.userCode && `Zalo ID: ${item.targetZaloUserId}`,
+                            ].filter(Boolean).join(" · ")}
                           </div>
                         </td>
                         <td style={{ padding: "10px 14px" }}>

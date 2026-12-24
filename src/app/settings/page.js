@@ -119,7 +119,7 @@ const SETTING_GROUPS = [
     ],
     readonly: [
       { label: "URL Webhook Kết quả khám bệnh (thong_bao_ket_qua)", value: "https://zcdc.ksbtdanang.vn/api/webhook/ket-qua", note: "Sử dụng khóa riêng ở ô bên dưới (hoặc gọi qua https://zcdc.ksbtdanang.vn/webhook)." },
-      { label: "URL Webhook Nhắc ký hồ sơ (nhac_ky)", value: "https://zcdc.ksbtdanang.vn/api/webhook/nhac-ky", note: "Hỗ trợ cả khóa kiểm dịch hiện có lẫn khóa bên dưới. Ánh xạ theo user_code trong tab Người quan tâm OA." },
+      { label: "URL Webhook Nhắc ký hồ sơ (nhac_ky)", value: "https://zcdc.ksbtdanang.vn/api/webhook/nhac-ky", note: "Hỗ trợ khóa hiện có. Định tuyến theo recipient.sdt khi is_test=false (user_code để đối soát); is_test=true gửi theo zalo_user_id." },
     ],
   },
   {

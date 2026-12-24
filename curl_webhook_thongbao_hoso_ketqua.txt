@@ -63,7 +63,7 @@ curl -X POST "https://<URL>/api/webhook/nhac-ky" \
   "recipient": {
     "user_code": "BS_DEMO",
     "ten": "Bác sĩ thử nghiệm",
-    "zalo_user_id": "ZALO_ID_GIA_MINH_HOA"
+    "sdt": "0905123456"
   },
   "nhac_ky": {
     "ngay_nhac": "2026-12-25",

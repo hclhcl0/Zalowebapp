@@ -413,6 +413,7 @@ const statements = [
     "signUrl" TEXT NOT NULL,
     "userCode" TEXT,
     "recipientName" TEXT NOT NULL,
+    "recipientPhone" TEXT,
     "targetZaloUserId" TEXT NOT NULL,
     "isTest" BOOLEAN NOT NULL DEFAULT false,
     "httpStatus" INTEGER NOT NULL DEFAULT 202,
@@ -426,8 +427,14 @@ const statements = [
     "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "SignReminderNotification_pkey" PRIMARY KEY ("id")
   )`,
+  `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='SignReminderNotification' AND column_name='recipientPhone') THEN
+      ALTER TABLE "SignReminderNotification" ADD COLUMN "recipientPhone" TEXT;
+    END IF;
+  END $$`,
   `CREATE UNIQUE INDEX IF NOT EXISTS "SignReminderNotification_trackingId_key" ON "SignReminderNotification"("trackingId")`,
   `CREATE INDEX IF NOT EXISTS "SignReminderNotification_userCode_idx" ON "SignReminderNotification"("userCode")`,
+  `CREATE INDEX IF NOT EXISTS "SignReminderNotification_recipientPhone_idx" ON "SignReminderNotification"("recipientPhone")`,
   `CREATE INDEX IF NOT EXISTS "SignReminderNotification_remindDate_idx" ON "SignReminderNotification"("remindDate")`,
   `CREATE INDEX IF NOT EXISTS "SignReminderNotification_deliveryStatus_idx" ON "SignReminderNotification"("deliveryStatus")`,
   `CREATE INDEX IF NOT EXISTS "SignReminderNotification_createdAt_idx" ON "SignReminderNotification"("createdAt")`,

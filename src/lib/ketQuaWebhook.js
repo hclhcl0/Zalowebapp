@@ -17,7 +17,7 @@ import { findRecipientZalo, normalizePhoneVariants } from "./kiemDichWebhook.js"
 export const ISO_WITH_TZ_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const DATE_YMD_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export const TRACKING_ID_REGEX = /^[A-Za-z0-9_-]{8,128}$/;
-const PHONE_10_REGEX = /^0\d{9}$/;
+export const PHONE_10_REGEX = /^0\d{9}$/;
 const PIN_8_REGEX = /^\d{8}$/;
 
 export function isPlainObject(val) {
@@ -249,56 +249,67 @@ function normalizeDigitsToLocal0(phone) {
   return digits;
 }
 
-/**
- * Tìm zaloUserId người nhận theo SĐT (chỉ dựa trên recipient.sdt).
- * Hỗ trợ tìm cả trường hợp SĐT trong DB có khoảng trắng hoặc dấu chấm (VD: "093 5140995").
- */
-export async function findPatientZaloByPhone(rawPhone) {
-  const variants = normalizePhoneVariants(rawPhone);
-  const canonicalTarget = normalizeDigitsToLocal0(rawPhone);
-  if (!canonicalTarget) return null;
-
-  // 1. Tìm trực tiếp trong Follower
-  let follower = await prisma.follower.findFirst({
+async function findInFollowerByPhone(variants, canonicalTarget) {
+  const follower = await prisma.follower.findFirst({
     where: { phone: { in: variants } },
     orderBy: [{ lastSeenAt: "desc" }, { followedAt: "desc" }],
     select: { zaloUserId: true },
   });
+  if (follower?.zaloUserId) return follower.zaloUserId;
 
-  if (!follower && canonicalTarget.length >= 4) {
-    const last4 = canonicalTarget.slice(-4);
+  if (canonicalTarget.length >= 4) {
     const candidates = await prisma.follower.findMany({
-      where: { phone: { endsWith: last4 } },
+      where: { phone: { endsWith: canonicalTarget.slice(-4) } },
       orderBy: [{ lastSeenAt: "desc" }, { followedAt: "desc" }],
       select: { zaloUserId: true, phone: true },
       take: 25,
     });
     const exact = candidates.find((c) => normalizeDigitsToLocal0(c.phone) === canonicalTarget);
-    if (exact) follower = { zaloUserId: exact.zaloUserId };
+    if (exact?.zaloUserId) return exact.zaloUserId;
   }
+  return null;
+}
 
-  if (follower?.zaloUserId) {
-    return follower.zaloUserId;
-  }
-
-  // 2. Dự phòng tìm trong StaffZaloLink (trường hợp cán bộ đi khám như bệnh nhân)
-  let staff = await prisma.staffZaloLink.findFirst({
+async function findInStaffByPhone(variants, canonicalTarget) {
+  const staff = await prisma.staffZaloLink.findFirst({
     where: { phone: { in: variants } },
     select: { zaloUserId: true },
   });
+  if (staff?.zaloUserId) return staff.zaloUserId;
 
-  if (!staff && canonicalTarget.length >= 4) {
-    const last4 = canonicalTarget.slice(-4);
+  if (canonicalTarget.length >= 4) {
     const candidates = await prisma.staffZaloLink.findMany({
-      where: { phone: { endsWith: last4 } },
+      where: { phone: { endsWith: canonicalTarget.slice(-4) } },
       select: { zaloUserId: true, phone: true },
       take: 25,
     });
     const exact = candidates.find((c) => normalizeDigitsToLocal0(c.phone) === canonicalTarget);
-    if (exact) staff = { zaloUserId: exact.zaloUserId };
+    if (exact?.zaloUserId) return exact.zaloUserId;
   }
+  return null;
+}
 
-  return staff?.zaloUserId || null;
+/**
+ * Tìm zaloUserId theo SĐT (hỗ trợ cả trường hợp SĐT trong DB có khoảng trắng hoặc dấu chấm).
+ * @param {string} rawPhone
+ * @param {{ preferStaff?: boolean }} options
+ */
+export async function findZaloIdByPhone(rawPhone, { preferStaff = false } = {}) {
+  const variants = normalizePhoneVariants(rawPhone);
+  const canonicalTarget = normalizeDigitsToLocal0(rawPhone);
+  if (!canonicalTarget) return null;
+
+  if (preferStaff) {
+    return (await findInStaffByPhone(variants, canonicalTarget)) || findInFollowerByPhone(variants, canonicalTarget);
+  }
+  return (await findInFollowerByPhone(variants, canonicalTarget)) || findInStaffByPhone(variants, canonicalTarget);
+}
+
+/**
+ * Tìm zaloUserId người nhận theo SĐT cho luồng trả kết quả bệnh nhân.
+ */
+export async function findPatientZaloByPhone(rawPhone) {
+  return findZaloIdByPhone(rawPhone, { preferStaff: false });
 }
 
 export function mapZaloErrorToStatus(errorCode) {

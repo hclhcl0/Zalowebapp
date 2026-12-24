@@ -53,6 +53,7 @@ export async function GET(request) {
           { trackingId: { contains: q, mode: "insensitive" } },
           { userCode: { contains: q, mode: "insensitive" } },
           { recipientName: { contains: q, mode: "insensitive" } },
+          { recipientPhone: { contains: q, mode: "insensitive" } },
           { targetZaloUserId: { contains: q, mode: "insensitive" } },
         ];
       }

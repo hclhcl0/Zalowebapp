@@ -294,6 +294,7 @@ model SignReminderNotification {
   signUrl          String
   userCode         String?
   recipientName    String
+  recipientPhone   String?
   targetZaloUserId String
   isTest           Boolean   @default(false)
   httpStatus       Int       @default(202)
@@ -307,6 +308,7 @@ model SignReminderNotification {
   updatedAt        DateTime  @updatedAt
 
   @@index([userCode])
+  @@index([recipientPhone])
   @@index([remindDate])
   @@index([deliveryStatus])
   @@index([createdAt])
